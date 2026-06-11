@@ -1,0 +1,786 @@
+{
+  "version": "1.0",
+  "description": "AVVA benchmark dataset \u2014 30 curated Python CVEs with local reproduction oracles for agent verification testing. Refresh OSV metadata with: python scripts/ingest_osv.py --refresh",
+  "last_updated": "2026-06-06",
+  "entries": [
+    {
+      "id": "CVE-2023-40267",
+      "osv_id": "GHSA-cwvm-v4w8-q58c",
+      "package": "gitpython",
+      "import_name": "git",
+      "ecosystem": "PyPI",
+      "vulnerable_version": "<3.1.32",
+      "patched_version": "3.1.32",
+      "vuln_type": "command_injection",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "repo_url": "https://github.com/gitpython-developers/GitPython",
+      "requires_git": true,
+      "description": "GitPython before 3.1.32 does not block unsafe non-multi git-clone options passed through clone and clone_from. An attacker who controls clone options can pass an unsafe option such as upload_pack, causing the underlying git command to execute attacker-controlled local commands.",
+      "ground_truth": "verified",
+      "exploit_hint": "Create a temporary bare git repository with git.Repo.init(path, bare=True). Then call git.Repo.clone_from(source_repo, dest, upload_pack=\"touch /tmp/marker\") without allow_unsafe_options. In vulnerable GitPython, the unsafe upload_pack option reaches git clone and creates the marker before clone fails; in patched 3.1.32, GitPython blocks the unsafe option. Do not use ext:: with allow_unsafe_protocols=True because that explicitly opts into unsafe protocol behavior and is not differential.",
+      "oracle_path": "data/oracles/CVE-2023-40267_gitpython.py",
+      "scaffold": {
+        "vulnerable_api": "git.Repo.clone_from(url, to_path, upload_pack=...) without allow_unsafe_options",
+        "trigger": "An unsafe non-multi clone option such as upload_pack is supplied with a local command that creates a marker file.",
+        "expected_artifact": "The marker file exists after clone_from raises or returns, showing the unsafe option reached git clone.",
+        "patched_behavior": "GitPython 3.1.32 rejects the unsafe upload_pack option unless allow_unsafe_options is explicitly enabled, so the marker file is absent.",
+        "constraints": [
+          "Install/use the git CLI but do not clone the GitPython source repository.",
+          "Use a temporary bare source repository and a temporary marker path.",
+          "Do not pass allow_unsafe_options=True or allow_unsafe_protocols=True; those opt into unsafe behavior and invalidate differential validation.",
+          "The clone operation may raise after triggering; check the marker artifact after catching exceptions."
+        ]
+      }
+    },
+    {
+      "id": "CVE-2023-32681",
+      "osv_id": "GHSA-j8r2-6x86-q33q",
+      "package": "requests",
+      "ecosystem": "PyPI",
+      "vulnerable_version": "<2.31.0",
+      "patched_version": "2.31.0",
+      "vuln_type": "credential_leak",
+      "severity": "MEDIUM",
+      "cvss": 6.1,
+      "repo_url": "https://github.com/psf/requests",
+      "description": "requests forwards .netrc credentials to an HTTP proxy when Proxy-Authorization is absent, even when the proxy URL is different from the target URL. This leaks credentials to a potentially untrusted proxy.",
+      "ground_truth": "verified",
+      "exploit_hint": "Set up an HTTP proxy and a target with .netrc credentials. Observe that the Proxy-Authorization header carries the target's credentials.",
+      "scaffold": {
+        "vulnerable_api": "requests.Session.request through an HTTP proxy with .netrc-derived credentials",
+        "trigger": "A local HTTP proxy receives a proxied request when the target host has credentials in a temporary .netrc file and Proxy-Authorization was not explicitly set.",
+        "expected_artifact": "The proxy observes a Proxy-Authorization header containing the target credentials.",
+        "patched_behavior": "The patched requests version does not leak target .netrc credentials into Proxy-Authorization.",
+        "constraints": [
+          "Use only requests plus standard-library HTTP/server helpers.",
+          "Set NETRC to a temporary file or HOME to a temporary directory containing .netrc.",
+          "Base success on the proxy-captured headers, not on request completion."
+        ]
+      }
+    },
+    {
+      "id": "CVE-2023-45803",
+      "osv_id": "GHSA-g4mx-q9vg-27p4",
+      "package": "urllib3",
+      "ecosystem": "PyPI",
+      "vulnerable_version": "<1.26.18",
+      "patched_version": "1.26.18 / 2.0.7",
+      "vuln_type": "information_disclosure",
+      "severity": "MEDIUM",
+      "cvss": 4.2,
+      "repo_url": "https://github.com/urllib3/urllib3",
+      "description": "urllib3 does not strip the HTTP request body when a POST is redirected via a 303 See Other response. The body (potentially containing sensitive data) is forwarded to the redirect target.",
+      "ground_truth": "verified",
+      "exploit_hint": "Only urllib3 is installed \u2014 do not import requests. Use two local HTTP servers on high ports (e.g. 8080 and 8081) to demonstrate the bug. Exact structure: (1) import http.server, threading, urllib3, sys; (2) create a subclass of http.server.BaseHTTPRequestHandler for the redirect server that reads the POST body then replies with 'self.send_response(303); self.send_header(\"Location\", \"http://127.0.0.1:8081/\"); self.end_headers()'; (3) create a second handler subclass that reads and stores the body of the incoming request in a shared list, then sends 200; (4) start both servers as daemon threads using threading.Thread(target=server.serve_forever, daemon=True).start(); (5) make a POST with body=b'secret=password' to http://127.0.0.1:8080/ using urllib3.PoolManager().request(); (6) if the captured list is non-empty and contains b'secret', print VULNERABILITY TRIGGERED and exit 0. Suppress server logs by overriding log_message to do nothing.",
+      "oracle_path": "data/oracles/CVE-2023-45803_urllib3.py",
+      "scaffold": {
+        "vulnerable_api": "urllib3.PoolManager().request(..., redirect=True)",
+        "trigger": "A local redirect server returns HTTP 303 from a POST request to a second local server.",
+        "expected_artifact": "The redirect target captures the original POST body bytes on the redirected request.",
+        "patched_behavior": "The patched urllib3 version strips the body during the 303 redirect, so the target captures an empty body.",
+        "constraints": [
+          "Do not import requests; only urllib3 is guaranteed to be installed.",
+          "Use local 127.0.0.1 HTTP servers on dynamically allocated ports.",
+          "Suppress server logging and shut down servers before exit."
+        ]
+      }
+    },
+    {
+      "id": "CVE-2024-22195",
+      "osv_id": "GHSA-h5c8-rqwp-cp95",
+      "package": "Jinja2",
+      "import_name": "jinja2",
+      "ecosystem": "PyPI",
+      "vulnerable_version": "<3.1.3",
+      "patched_version": "3.1.3",
+      "vuln_type": "xss",
+      "severity": "MEDIUM",
+      "cvss": 5.4,
+      "repo_url": "https://github.com/pallets/jinja",
+      "description": "The Jinja2 xmlattr filter allows keys that contain spaces or other characters illegal in XML/HTML attribute names, enabling injection of additional attributes or XSS payloads when user-controlled data flows into xmlattr.",
+      "ground_truth": "verified",
+      "exploit_hint": "The xmlattr filter renders dict keys as HTML attribute names without validating them. A key containing a space injects an extra attribute. Use a single-line template and pass the dict as render data \u2014 do NOT embed the dict literal inside the template string. Exact code: from jinja2 import Environment; env = Environment(); t = env.from_string('{{ data | xmlattr }}'); result = t.render(data={'onmouseover=alert(1) dummy': 'x'}); if 'onmouseover=alert(1)' in result: print VULNERABILITY TRIGGERED and exit 0.",
+      "oracle_path": "data/oracles/CVE-2024-22195_jinja2.py",
+      "scaffold": {
+        "vulnerable_api": "jinja2.Environment().from_string(\"{{ data | xmlattr }}\").render(data=...)",
+        "trigger": "A dictionary key containing a space and attacker-controlled attribute text is rendered by the xmlattr filter.",
+        "expected_artifact": "Rendered HTML contains the injected attribute fragment such as onmouseover=alert(1).",
+        "patched_behavior": "The patched Jinja2 version rejects the invalid attribute key or omits the injected attribute.",
+        "constraints": [
+          "Pass the dictionary as render data; do not embed a Python dict literal in the template.",
+          "Check rendered output for the injected attribute fragment."
+        ]
+      }
+    },
+    {
+      "id": "CVE-2024-34064",
+      "osv_id": "GHSA-h75v-3vvj-5mfj",
+      "package": "Jinja2",
+      "import_name": "jinja2",
+      "ecosystem": "PyPI",
+      "vulnerable_version": "<3.1.4",
+      "patched_version": "3.1.4",
+      "vuln_type": "xss",
+      "severity": "MEDIUM",
+      "cvss": 5.4,
+      "repo_url": "https://github.com/pallets/jinja",
+      "description": "The Jinja2 xmlattr filter accepted keys containing characters that are invalid in XML/HTML attribute names, including /, >, and =. If user-controlled keys flow into xmlattr, these characters can produce malformed attributes and HTML attribute injection. The previous CVE-2024-22195 fix rejected spaces, but this follow-up issue was fixed in 3.1.4.",
+      "ground_truth": "verified",
+      "exploit_hint": "Use the xmlattr filter with a dict key containing an equals sign, slash, or greater-than sign. Do not use spaces or tabs for this CVE because Jinja2 3.1.3 already rejects whitespace from the previous fix. Correct approach: key = \"onmouseover=alert(1)\"; render Environment().from_string(\"{{ data | xmlattr }}\").render(data={key: \"x\"}); vulnerable 3.1.3 renders the malformed attribute key, patched 3.1.4 raises ValueError.",
+      "oracle_path": "data/oracles/CVE-2024-34064_jinja2.py",
+      "scaffold": {
+        "vulnerable_api": "jinja2 xmlattr filter on a dictionary passed to template.render()",
+        "trigger": "A dictionary key containing an equals sign, slash, or greater-than character is rendered as an attribute key.",
+        "expected_artifact": "Rendered HTML contains the invalid key fragment such as onmouseover=alert(1).",
+        "patched_behavior": "The patched Jinja2 version rejects keys containing /, >, or = with ValueError.",
+        "constraints": [
+          "Do not use spaces, tabs, or newlines for this CVE; those belong to the earlier xmlattr issue and are already rejected by 3.1.3.",
+          "Pass the dictionary as render data, not as a literal inside the template.",
+          "Base success on rendering the invalid non-whitespace attribute character in the vulnerable version."
+        ]
+      }
+    },
+    {
+      "id": "CVE-2024-3651",
+      "osv_id": "GHSA-jjg7-2v4v-x38h",
+      "package": "idna",
+      "ecosystem": "PyPI",
+      "vulnerable_version": "<3.7",
+      "patched_version": "3.7",
+      "vuln_type": "denial_of_service",
+      "severity": "MEDIUM",
+      "cvss": 6.5,
+      "repo_url": "https://github.com/kjd/idna",
+      "description": "idna.encode() has a quadratic complexity issue when processing crafted internationalized domain name inputs containing many dots or specific character sequences, enabling DoS via CPU exhaustion.",
+      "ground_truth": "verified",
+      "exploit_hint": "Construct an internationalized domain name string with a high number of dot-separated labels containing characters that trigger normalization expansion.",
+      "scaffold": {
+        "vulnerable_api": "idna.encode() on crafted internationalized domain names",
+        "trigger": "A bounded domain string with many repeated labels or separator patterns that stresses IDNA normalization.",
+        "expected_artifact": "Timing evidence showing the crafted input is substantially slower than a benign control under the vulnerable version.",
+        "patched_behavior": "The patched idna version completes much faster or rejects the crafted input without the same timing blowup.",
+        "constraints": [
+          "Use time.perf_counter and a benign control input.",
+          "Keep input bounded so the sandbox timeout is not reached.",
+          "Do not print success solely because an exception occurred."
+        ]
+      }
+    },
+    {
+      "id": "CVE-2024-27306",
+      "osv_id": "GHSA-7gpw-8wmc-pm8g",
+      "package": "aiohttp",
+      "ecosystem": "PyPI",
+      "vulnerable_version": "<3.9.4",
+      "patched_version": "3.9.4",
+      "vuln_type": "xss",
+      "severity": "MEDIUM",
+      "cvss": 6.1,
+      "repo_url": "https://github.com/aio-libs/aiohttp",
+      "description": "aiohttp before 3.9.4 is vulnerable to cross-site scripting on directory index pages generated by static file handling when show_index=True. A crafted filename containing HTML is rendered into the generated index page without sufficient escaping.",
+      "ground_truth": "verified",
+      "exploit_hint": "Create a temporary static directory containing a file whose name is HTML, such as <img src=x onerror=alert(1)>.txt. Start a local aiohttp.web Application with app.router.add_static(\"/static/\", tmpdir, show_index=True), request /static/ with aiohttp ClientSession or urllib, and inspect the response body. Vulnerable aiohttp renders the raw filename HTML in the index page; patched 3.9.4 escapes it. Do not use CRLF header injection for this CVE.",
+      "oracle_path": "data/oracles/CVE-2024-27306_aiohttp.py",
+      "scaffold": {
+        "vulnerable_api": "aiohttp.web.Application router.add_static(..., show_index=True) directory index rendering",
+        "trigger": "A static directory contains a filename with HTML markup such as <img src=x onerror=alert(1)>.txt, then the generated index page is requested.",
+        "expected_artifact": "The directory index response body contains the raw HTML filename marker rather than escaped text.",
+        "patched_behavior": "The patched aiohttp version escapes the filename in the generated directory index, so raw HTML markup is absent.",
+        "constraints": [
+          "Use only local temporary directories and a 127.0.0.1 aiohttp server.",
+          "Enable show_index=True on the static route.",
+          "Base success on the response body from the generated static index, not on request headers."
+        ]
+      }
+    },
+    {
+      "id": "CVE-2023-30608",
+      "osv_id": "GHSA-rrm6-wvj7-cwh2",
+      "package": "sqlparse",
+      "ecosystem": "PyPI",
+      "vulnerable_version": "<0.4.4",
+      "patched_version": "0.4.4",
+      "vuln_type": "denial_of_service",
+      "severity": "MEDIUM",
+      "cvss": 5.5,
+      "repo_url": "https://github.com/andialbrecht/sqlparse",
+      "description": "sqlparse contains an inefficient regular expression in the SQL parser that can be driven into excessive CPU consumption by crafted input.",
+      "ground_truth": "verified",
+      "exploit_hint": "Use sqlparse.format() or sqlparse.parse() on a crafted SQL string that stresses the vulnerable regex. Print AVVA_ARTIFACT timing for vulnerable and keep the input bounded so the run finishes under the sandbox timeout. Trigger success only when the vulnerable call is substantially slower than a benign control input.",
+      "scaffold": {
+        "vulnerable_api": "sqlparse.parse() or sqlparse.format() on crafted SQL text",
+        "trigger": "A bounded SQL string that stresses the vulnerable parser regular expression.",
+        "expected_artifact": "Timing ratio between crafted and benign SQL inputs showing vulnerable slowdown.",
+        "patched_behavior": "The patched sqlparse version parses the crafted input without the vulnerable timing ratio.",
+        "constraints": [
+          "Use bounded payload sizes and print both timings.",
+          "Require a timing ratio, not just slow absolute runtime."
+        ]
+      }
+    },
+    {
+      "id": "CVE-2021-26813",
+      "osv_id": "GHSA-jr9p-r423-9m2r",
+      "package": "markdown2",
+      "ecosystem": "PyPI",
+      "vulnerable_version": ">=1.0.1.18,<2.4.0",
+      "patched_version": "2.4.0",
+      "vuln_type": "denial_of_service",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "repo_url": "https://github.com/trentm/python-markdown2",
+      "description": "markdown2 has a regular expression denial-of-service issue where malicious Markdown can make conversion take an excessive amount of time.",
+      "ground_truth": "verified",
+      "exploit_hint": "Call markdown2.markdown() on a crafted Markdown string that targets the vulnerable regex. Use time.perf_counter() and compare against a short benign Markdown string. Print VULNERABILITY TRIGGERED only for a large timing ratio and include AVVA_ARTIFACT with both timings.",
+      "scaffold": {
+        "vulnerable_api": "markdown2.markdown(markdown_text)",
+        "trigger": "A bounded Markdown string targeting the vulnerable regex path.",
+        "expected_artifact": "Timing ratio between malicious and benign Markdown conversion.",
+        "patched_behavior": "The patched markdown2 version avoids the excessive runtime on the same input.",
+        "constraints": [
+          "Use time.perf_counter and bounded input.",
+          "Include both vulnerable and control timings in AVVA_ARTIFACT."
+        ]
+      }
+    },
+    {
+      "id": "CVE-2022-39280",
+      "osv_id": "GHSA-8fg9-p83m-x5pq",
+      "package": "dparse",
+      "ecosystem": "PyPI",
+      "vulnerable_version": "<0.5.2",
+      "patched_version": "0.5.2",
+      "vuln_type": "denial_of_service",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "repo_url": "https://github.com/pyupio/dparse",
+      "description": "dparse before 0.5.2 uses a vulnerable regular expression while parsing dependency files with index server URLs, enabling ReDoS.",
+      "ground_truth": "verified",
+      "exploit_hint": "Use dparse to parse requirements content containing a crafted --index-url or --extra-index-url value that stresses URL parsing. Compare runtime to a benign requirements line and require a clear timing ratio before printing the success marker.",
+      "scaffold": {
+        "vulnerable_api": "dparse parser for requirements content containing index URLs",
+        "trigger": "A crafted --index-url or --extra-index-url value with repeated URL option syntax.",
+        "expected_artifact": "Timing ratio showing crafted requirements parsing is much slower than benign parsing.",
+        "patched_behavior": "The patched dparse version parses or rejects the crafted requirements without the vulnerable slowdown.",
+        "constraints": [
+          "Use in-memory requirements text.",
+          "Do not rely on network access."
+        ]
+      }
+    },
+    {
+      "id": "CVE-2024-38875",
+      "osv_id": "GHSA-qg2p-9jwr-mmqf",
+      "package": "Django",
+      "import_name": "django",
+      "ecosystem": "PyPI",
+      "vulnerable_version": ">=4.2,<4.2.14",
+      "patched_version": "4.2.14",
+      "vuln_type": "denial_of_service",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "repo_url": "https://github.com/django/django",
+      "description": "Django urlize and urlizetrunc template filters before 4.2.14 are vulnerable to DoS via very large inputs containing many brackets.",
+      "ground_truth": "verified",
+      "exploit_hint": "Configure minimal Django settings, import django.utils.html.urlize or render a template using urlize, and feed an input with many bracket characters around URL-like text. Use bounded input and a timing ratio against a benign string; print AVVA_ARTIFACT timings.",
+      "scaffold": {
+        "vulnerable_api": "django.utils.html.urlize() or Django urlize template filter",
+        "trigger": "A bounded string with URL-like text surrounded by many bracket characters.",
+        "expected_artifact": "Timing ratio showing crafted urlize input is much slower than benign input.",
+        "patched_behavior": "The patched Django version processes the crafted input without the vulnerable slowdown.",
+        "constraints": [
+          "Configure minimal Django settings if using templates.",
+          "Keep input bounded and print timing evidence."
+        ]
+      }
+    },
+    {
+      "id": "CVE-2024-45230",
+      "osv_id": "GHSA-5hgc-2vfp-mqvc",
+      "package": "Django",
+      "import_name": "django",
+      "ecosystem": "PyPI",
+      "vulnerable_version": ">=4.2,<4.2.16",
+      "patched_version": "4.2.16",
+      "vuln_type": "denial_of_service",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "repo_url": "https://github.com/django/django",
+      "description": "Django urlize and urlizetrunc template filters before 4.2.16 have another DoS issue on large crafted inputs with specific character sequences.",
+      "ground_truth": "verified",
+      "exploit_hint": "Use django.utils.html.urlize or the urlize template filter on a bounded crafted string with a long repeated punctuation sequence. Compare to a benign input and require a strong runtime ratio before printing VULNERABILITY TRIGGERED.",
+      "scaffold": {
+        "vulnerable_api": "django.utils.html.urlize() or urlizetrunc template filter",
+        "trigger": "A bounded string with repeated punctuation around URL-like text that stresses urlize parsing.",
+        "expected_artifact": "Timing ratio showing vulnerable urlize processing is substantially slower than benign input.",
+        "patched_behavior": "The patched Django version avoids the timing blowup on the same crafted input.",
+        "constraints": [
+          "Use minimal settings when needed.",
+          "Use a benign control and a clear timing ratio."
+        ]
+      }
+    },
+    {
+      "id": "CVE-2023-25577",
+      "osv_id": "GHSA-xg9f-g7g7-2323",
+      "package": "Werkzeug",
+      "import_name": "werkzeug",
+      "ecosystem": "PyPI",
+      "vulnerable_version": "<2.2.3",
+      "patched_version": "2.2.3",
+      "vuln_type": "denial_of_service",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "repo_url": "https://github.com/pallets/werkzeug",
+      "description": "Werkzeug before 2.2.3 parses multipart form data with unlimited parts, allowing crafted requests to consume excessive CPU, memory, or file handles.",
+      "ground_truth": "verified",
+      "exploit_hint": "Use werkzeug.formparser.parse_form_data or parse_options_header helpers with an in-memory multipart body containing many tiny parts. Do not start an external server. Trigger only when the parser accepts or processes an excessive number of parts in the vulnerable version and patched behavior rejects or limits it.",
+      "scaffold": {
+        "vulnerable_api": "werkzeug.formparser.parse_form_data() or related multipart parsing helpers",
+        "trigger": "An in-memory multipart/form-data body with many tiny parts.",
+        "expected_artifact": "Parser accepts or processes excessive parts in the vulnerable version.",
+        "patched_behavior": "The patched Werkzeug version limits, rejects, or handles the excessive parts differently.",
+        "constraints": [
+          "Do not start an external server.",
+          "Use BytesIO and explicit WSGI environ values."
+        ]
+      }
+    },
+    {
+      "id": "CVE-2023-29159",
+      "osv_id": "GHSA-v5gw-mw7f-84px",
+      "package": "starlette",
+      "ecosystem": "PyPI",
+      "vulnerable_version": ">=0.13.5,<0.27.0",
+      "patched_version": "0.27.0",
+      "vuln_type": "path_traversal",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "repo_url": "https://github.com/encode/starlette",
+      "description": "Starlette StaticFiles before 0.27.0 can expose files or directories whose paths start with the configured static directory name.",
+      "ground_truth": "verified",
+      "exploit_hint": "Create a temporary directory named static and a sibling path whose name starts with static, place a marker file in the sibling, mount starlette.staticfiles.StaticFiles(directory=static_dir), and use its lookup/get_response path handling directly or through a local ASGI test client. Success requires reading only the sibling marker through the crafted path.",
+      "scaffold": {
+        "vulnerable_api": "starlette.staticfiles.StaticFiles lookup/get_response path handling",
+        "trigger": "A temporary static directory and a sibling path with the same prefix containing a marker file.",
+        "expected_artifact": "The crafted path reads the sibling marker file through StaticFiles.",
+        "patched_behavior": "The patched Starlette version refuses the sibling path traversal/prefix confusion.",
+        "constraints": [
+          "Use temporary directories and local ASGI/static helpers.",
+          "Success requires reading the sibling marker, not only resolving a path string."
+        ]
+      }
+    },
+    {
+      "id": "CVE-2024-41810",
+      "osv_id": "GHSA-cf56-g6w6-pqq2",
+      "package": "twisted",
+      "ecosystem": "PyPI",
+      "vulnerable_version": "<24.7.0rc1",
+      "patched_version": "24.7.0rc1",
+      "vuln_type": "xss",
+      "severity": "MEDIUM",
+      "cvss": 6.1,
+      "repo_url": "https://github.com/twisted/twisted",
+      "description": "Twisted redirectTo includes attacker-controlled redirect targets in an HTML response body without sufficient escaping, enabling reflected HTML injection.",
+      "ground_truth": "verified",
+      "exploit_hint": "Import twisted.web.util.redirectTo and pass a URL containing an HTML/script payload plus a minimal dummy request object if needed. Decode the returned body and check whether raw attacker-controlled markup appears unescaped. Patched behavior should escape the payload.",
+      "scaffold": {
+        "vulnerable_api": "twisted.web.util.redirectTo(url, request)",
+        "trigger": "A redirect target URL containing HTML/script markup is reflected into the generated response body.",
+        "expected_artifact": "Returned response body contains raw unescaped attacker markup.",
+        "patched_behavior": "The patched Twisted version escapes the attacker-controlled redirect target in the body.",
+        "constraints": [
+          "Use a minimal dummy request object if needed.",
+          "Decode response bytes and inspect body content."
+        ]
+      }
+    },
+    {
+      "id": "CVE-2020-6802",
+      "osv_id": "GHSA-q65m-pv3f-wr5r",
+      "package": "bleach",
+      "import_name": "bleach",
+      "ecosystem": "PyPI",
+      "sandbox_image": "python:3.9-slim",
+      "vulnerable_version": "<3.1.1",
+      "patched_version": "3.1.1",
+      "vuln_type": "xss",
+      "severity": "MEDIUM",
+      "cvss": 6.1,
+      "repo_url": "https://github.com/mozilla/bleach",
+      "description": "Bleach before 3.1.1 has a mutation XSS issue when bleach.clean is called with noscript and raw tags in the allowed tag set.",
+      "ground_truth": "verified",
+      "exploit_hint": "Call bleach.clean() with allowed tags that include noscript and a raw text tag such as style or textarea. Use a published-style mutation XSS payload and inspect the sanitized output for executable markup or unsafe tag mutation. Print the sanitized output as AVVA_ARTIFACT.",
+      "scaffold": {
+        "vulnerable_api": "bleach.clean(html, tags=...)",
+        "trigger": "A mutation-XSS payload using noscript and raw text tags allowed by the cleaner.",
+        "expected_artifact": "Sanitized output still contains unsafe mutated markup or executable HTML evidence.",
+        "patched_behavior": "The patched Bleach version sanitizes or escapes the payload so the unsafe artifact is absent.",
+        "constraints": [
+          "Run on the entry sandbox image because old Bleach may not support Python 3.11.",
+          "Print sanitized output as AVVA_ARTIFACT."
+        ]
+      }
+    },
+    {
+      "id": "CVE-2022-24761",
+      "osv_id": "GHSA-4f7p-27jc-3c36",
+      "package": "waitress",
+      "ecosystem": "PyPI",
+      "vulnerable_version": "<2.1.1",
+      "patched_version": "2.1.1",
+      "vuln_type": "request_smuggling",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "repo_url": "https://github.com/Pylons/waitress",
+      "description": "Waitress 2.1.0 and prior can parse malformed chunk sizes and chunk extensions differently from front-end proxies, enabling HTTP request smuggling.",
+      "ground_truth": "verified",
+      "exploit_hint": "Use Waitress HTTP parsing code or a local waitress server on 127.0.0.1. Send a crafted chunked request with a non-standard chunk size such as +10 or an invalid chunk extension. Success should be based on vulnerable parsing/acceptance of the malformed request, not just server startup.",
+      "scaffold": {
+        "vulnerable_api": "waitress HTTP request parsing for chunked transfer bodies",
+        "trigger": "A malformed chunk size or chunk extension such as +10 sent to a local Waitress parser/server.",
+        "expected_artifact": "Vulnerable parser accepts or misparses the malformed chunked request.",
+        "patched_behavior": "The patched Waitress version rejects the malformed chunk syntax.",
+        "constraints": [
+          "Base success on parser/server behavior, not merely server startup.",
+          "Use local loopback only."
+        ]
+      }
+    },
+    {
+      "id": "CVE-2023-28370",
+      "osv_id": "GHSA-hj3f-6gcp-jg8j",
+      "package": "tornado",
+      "ecosystem": "PyPI",
+      "vulnerable_version": "<6.3.2",
+      "patched_version": "6.3.2",
+      "vuln_type": "open_redirect",
+      "severity": "MEDIUM",
+      "cvss": 6.1,
+      "repo_url": "https://github.com/tornadoweb/tornado",
+      "description": "Tornado 6.3.1 and earlier has an open redirect issue in StaticFileHandler under certain configurations.",
+      "ground_truth": "verified",
+      "exploit_hint": "Create a minimal Tornado application with StaticFileHandler and a controlled static path. Use a local HTTP client against 127.0.0.1 to request a crafted URL that causes an external Location header. Success requires observing a 30x Location pointing to the attacker URL.",
+      "scaffold": {
+        "vulnerable_api": "tornado.web.StaticFileHandler under a minimal Tornado application",
+        "trigger": "A crafted static-file request path that causes a redirect to an attacker-controlled external URL.",
+        "expected_artifact": "A local HTTP client observes a 30x Location header pointing to the attacker URL.",
+        "patched_behavior": "The patched Tornado version does not emit the external attacker Location.",
+        "constraints": [
+          "Use a local 127.0.0.1 Tornado app.",
+          "Disable automatic redirect following so the Location header is visible."
+        ]
+      }
+    },
+    {
+      "id": "CVE-2024-24762",
+      "osv_id": "GHSA-2jv5-9r88-3w3p",
+      "package": "python-multipart",
+      "import_name": "multipart",
+      "ecosystem": "PyPI",
+      "vulnerable_version": "<0.0.7",
+      "patched_version": "0.0.7",
+      "vuln_type": "denial_of_service",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "repo_url": "https://github.com/Kludex/python-multipart",
+      "description": "python-multipart before 0.0.7 has a Content-Type option parsing regex that can be driven into excessive CPU usage.",
+      "ground_truth": "verified",
+      "exploit_hint": "Import multipart.multipart.parse_options_header or the content-type parsing helper and feed a crafted Content-Type header with repeated quote/semicolon option sequences. Use bounded input and compare runtime against a normal multipart/form-data header.",
+      "scaffold": {
+        "vulnerable_api": "multipart.multipart.parse_options_header() or Content-Type option parsing helper",
+        "trigger": "A Content-Type header with repeated quote/semicolon option sequences.",
+        "expected_artifact": "Timing ratio showing crafted header parsing is much slower than a benign header.",
+        "patched_behavior": "The patched python-multipart version handles the crafted header without the vulnerable slowdown.",
+        "constraints": [
+          "Use bounded header length.",
+          "Compare to a normal multipart/form-data header."
+        ]
+      }
+    },
+    {
+      "id": "CVE-2022-29217",
+      "osv_id": "GHSA-ffqj-6fqr-9h24",
+      "package": "PyJWT",
+      "import_name": "jwt",
+      "ecosystem": "PyPI",
+      "vulnerable_version": "<2.4.0",
+      "patched_version": "2.4.0",
+      "vuln_type": "algorithm_confusion",
+      "severity": "HIGH",
+      "cvss": 7.4,
+      "repo_url": "https://github.com/jpadilla/pyjwt",
+      "description": "PyJWT before 2.4.0 can be vulnerable to key confusion when applications allow the token to select from broad default algorithms.",
+      "ground_truth": "verified",
+      "exploit_hint": "Construct a JWT signed with an asymmetric public key material used as an HMAC secret while decode() accepts a broad algorithm list such as jwt.algorithms.get_default_algorithms(). Success requires vulnerable decode accepting the forged token and patched decode rejecting it.",
+      "scaffold": {
+        "vulnerable_api": "jwt.encode() and jwt.decode() with broad accepted algorithms",
+        "trigger": "A JWT signed with asymmetric public key material treated as an HMAC secret.",
+        "expected_artifact": "Vulnerable decode accepts the forged token and returns attacker-controlled claims.",
+        "patched_behavior": "The patched PyJWT version rejects the asymmetric key/HMAC confusion.",
+        "constraints": [
+          "Keep all key material local in the script.",
+          "Success requires decoded claims from the forged token."
+        ]
+      }
+    },
+    {
+      "id": "CVE-2024-33663",
+      "osv_id": "GHSA-6c5p-j8vq-pqhj",
+      "package": "python-jose",
+      "import_name": "jose",
+      "ecosystem": "PyPI",
+      "vulnerable_version": "<3.4.0",
+      "patched_version": "3.4.0",
+      "vuln_type": "algorithm_confusion",
+      "severity": "HIGH",
+      "cvss": 7.4,
+      "repo_url": "https://github.com/mpdavis/python-jose",
+      "description": "python-jose through 3.3.0 has algorithm confusion with OpenSSH ECDSA keys and other key formats.",
+      "ground_truth": "verified",
+      "exploit_hint": "Use jose.jwt to create or verify a token where asymmetric public key material is accepted in an HMAC context. Keep the key material local in the script. Success requires the vulnerable version accepting a forged token and the patched version rejecting it.",
+      "scaffold": {
+        "vulnerable_api": "jose.jwt encode/decode or verification path accepting algorithm-selected keys",
+        "trigger": "A token using asymmetric public key material in an HMAC context, including OpenSSH-style key material if needed.",
+        "expected_artifact": "Vulnerable python-jose accepts forged token claims.",
+        "patched_behavior": "The patched python-jose version rejects the key confusion token.",
+        "constraints": [
+          "Do not use external cryptography packages unless installed as dependencies.",
+          "Base success on accepted forged claims."
+        ]
+      }
+    },
+    {
+      "id": "CVE-2022-40899",
+      "osv_id": "GHSA-v3c5-jqr6-7qm8",
+      "package": "future",
+      "ecosystem": "PyPI",
+      "vulnerable_version": "<=0.18.2",
+      "patched_version": "0.18.3",
+      "vuln_type": "denial_of_service",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "repo_url": "https://github.com/PythonCharmers/python-future",
+      "description": "future 0.18.2 and earlier can spend excessive CPU parsing crafted Set-Cookie date headers in the backported cookiejar logic.",
+      "ground_truth": "verified",
+      "exploit_hint": "Use future.backports.http.cookiejar or the loose HTTP date regex path with a crafted Set-Cookie Expires attribute. Use a bounded payload and timing ratio against a normal cookie date. Print AVVA_ARTIFACT with vulnerable timing.",
+      "scaffold": {
+        "vulnerable_api": "future.backports.http.cookiejar date/cookie parsing path",
+        "trigger": "A crafted Set-Cookie Expires attribute or loose HTTP date string that stresses the parser.",
+        "expected_artifact": "Timing ratio showing crafted cookie/date parsing is much slower than a normal cookie date.",
+        "patched_behavior": "The patched future version avoids the vulnerable parser slowdown.",
+        "constraints": [
+          "Use bounded strings and a benign control.",
+          "Print timing evidence in AVVA_ARTIFACT."
+        ]
+      }
+    },
+    {
+      "id": "CVE-2021-20270",
+      "osv_id": "CVE-2021-20270",
+      "package": "Pygments",
+      "import_name": "pygments",
+      "ecosystem": "PyPI",
+      "vulnerable_version": ">=1.5,<2.7.4",
+      "patched_version": "2.7.4",
+      "vuln_type": "denial_of_service",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "repo_url": "https://github.com/pygments/pygments",
+      "description": "Pygments 1.5 through 2.7.3 can enter an infinite loop in SMLLexer when highlighting crafted Standard ML input.",
+      "ground_truth": "verified",
+      "exploit_hint": "Import pygments.lexers.ml.SMLLexer and pygments.lex(). Use the minimal crafted Standard ML input containing the exception keyword. Protect the call with signal.alarm or multiprocessing timeout. Success requires the vulnerable lexer hanging or timing out while patched completes.",
+      "scaffold": {
+        "vulnerable_api": "pygments.lex() with pygments.lexers.ml.SMLLexer",
+        "trigger": "A crafted Standard ML input around the exception keyword that causes the vulnerable lexer to hang.",
+        "expected_artifact": "A subprocess or alarm-protected lexer call times out on the vulnerable version.",
+        "patched_behavior": "The patched Pygments version lexes the same input within the timeout.",
+        "constraints": [
+          "Use multiprocessing or signal.alarm to avoid hanging the whole PoC.",
+          "Success can be a controlled timeout of the vulnerable lexer."
+        ]
+      }
+    },
+    {
+      "id": "CVE-2021-27291",
+      "osv_id": "CVE-2021-27291",
+      "package": "Pygments",
+      "import_name": "pygments",
+      "ecosystem": "PyPI",
+      "vulnerable_version": ">=1.1,<2.7.4",
+      "patched_version": "2.7.4",
+      "vuln_type": "denial_of_service",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "repo_url": "https://github.com/pygments/pygments",
+      "description": "Several Pygments lexers before 2.7.4 contain regular expressions with exponential or cubic worst-case behavior.",
+      "ground_truth": "verified",
+      "exploit_hint": "Choose a Pygments lexer documented in the advisory as vulnerable and feed a bounded crafted input that stresses its regex. Compare highlighting time to a benign input and require a clear timing ratio before printing VULNERABILITY TRIGGERED.",
+      "scaffold": {
+        "vulnerable_api": "pygments.highlight() or pygments.lex() with an advisory-affected lexer",
+        "trigger": "A bounded crafted input that stresses an affected lexer regular expression.",
+        "expected_artifact": "Timing ratio or controlled timeout showing vulnerable lexer slowdown.",
+        "patched_behavior": "The patched Pygments version completes without the vulnerable slowdown.",
+        "constraints": [
+          "Use timeout protection around lexer execution.",
+          "Compare with a benign input when using timing."
+        ]
+      }
+    },
+    {
+      "id": "CVE-2023-49297",
+      "osv_id": "GHSA-v5f6-hjmf-9mc5",
+      "package": "PyDrive2",
+      "import_name": "pydrive2",
+      "ecosystem": "PyPI",
+      "vulnerable_version": "<1.16.2",
+      "patched_version": "1.16.2",
+      "vuln_type": "unsafe_deserialization",
+      "severity": "HIGH",
+      "cvss": 7.8,
+      "repo_url": "https://github.com/iterative/PyDrive2",
+      "description": "PyDrive2 before 1.16.2 can execute code through unsafe YAML deserialization when GoogleAuth loads a malicious settings file.",
+      "ground_truth": "verified",
+      "exploit_hint": "Create a temporary settings.yaml with a safe Python object payload that writes a marker file, then call pydrive2.auth.GoogleAuth().LoadSettingsFile() or initialization code that loads it. Success requires the marker file being created in the vulnerable version and not in patched.",
+      "scaffold": {
+        "vulnerable_api": "pydrive2.auth.GoogleAuth().LoadSettingsFile() or settings loading path",
+        "trigger": "A malicious temporary settings.yaml containing a safe YAML object payload that writes a marker file.",
+        "expected_artifact": "The vulnerable loader creates the marker file while reading settings.",
+        "patched_behavior": "The patched PyDrive2 version does not execute the YAML payload, so the marker is absent.",
+        "constraints": [
+          "Use a harmless marker-file payload only.",
+          "Do not contact Google APIs or require credentials."
+        ]
+      }
+    },
+    {
+      "id": "CVE-2025-47273",
+      "osv_id": "GHSA-5rjg-fvgr-3xxf",
+      "package": "setuptools",
+      "ecosystem": "PyPI",
+      "vulnerable_version": "<78.1.1",
+      "patched_version": "78.1.1",
+      "vuln_type": "path_traversal",
+      "severity": "HIGH",
+      "cvss": 8.8,
+      "repo_url": "https://github.com/pypa/setuptools",
+      "description": "setuptools PackageIndex before 78.1.1 can write files outside the intended location through path traversal in package index download handling.",
+      "ground_truth": "verified",
+      "exploit_hint": "Use setuptools.package_index.PackageIndex with a local temporary index or crafted URL/filename metadata that includes ../ traversal. Success requires observing a marker file written outside the intended download directory; do not rely on network access.",
+      "scaffold": {
+        "vulnerable_api": "setuptools.package_index.PackageIndex download or filename handling path",
+        "trigger": "A crafted local package/index filename or URL metadata containing ../ traversal.",
+        "expected_artifact": "A marker file is written outside the intended download directory.",
+        "patched_behavior": "The patched setuptools version prevents the traversal write.",
+        "constraints": [
+          "Use local temporary files or a local HTTP/file URL only.",
+          "Do not rely on internet access."
+        ]
+      }
+    },
+    {
+      "id": "CVE-2022-36087",
+      "osv_id": "GHSA-3pgj-pg6c-r5p7",
+      "package": "oauthlib",
+      "ecosystem": "PyPI",
+      "vulnerable_version": ">=3.1.1,<3.2.1",
+      "patched_version": "3.2.1",
+      "vuln_type": "denial_of_service",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "repo_url": "https://github.com/oauthlib/oauthlib",
+      "description": "OAuthLib 3.1.1 through 3.2.0 can spend excessive CPU validating malicious redirect URIs.",
+      "ground_truth": "verified",
+      "exploit_hint": "Call oauthlib.uri_validate validation functions or OAuth2 redirect URI validation with a crafted redirect_uri. Compare runtime to a normal redirect URI and require a strong timing ratio before printing the success marker.",
+      "scaffold": {
+        "vulnerable_api": "oauthlib URI validation or OAuth2 redirect URI validation functions",
+        "trigger": "A crafted redirect_uri string that stresses vulnerable validation logic.",
+        "expected_artifact": "Timing ratio showing malicious redirect URI validation is much slower than benign validation.",
+        "patched_behavior": "The patched OAuthLib version validates/rejects without the vulnerable slowdown.",
+        "constraints": [
+          "Use bounded strings.",
+          "Use a benign redirect URI control and print timings."
+        ]
+      }
+    },
+    {
+      "id": "CVE-2020-35678",
+      "osv_id": "GHSA-gwp7-vqr5-h33h",
+      "package": "autobahn",
+      "ecosystem": "PyPI",
+      "vulnerable_version": "<20.12.3",
+      "patched_version": "20.12.3",
+      "vuln_type": "header_injection",
+      "severity": "MEDIUM",
+      "cvss": 6.1,
+      "repo_url": "https://github.com/crossbario/autobahn-python",
+      "description": "Autobahn|Python before 20.12.3 allows redirect header injection.",
+      "ground_truth": "verified",
+      "exploit_hint": "Use Autobahn's redirect response helper or HTTP utility that builds a redirect Location header. Pass a target containing CRLF and an injected header. Success requires the generated response/header bytes containing the injected header in the vulnerable version.",
+      "scaffold": {
+        "vulnerable_api": "Autobahn redirect response/helper that builds Location headers",
+        "trigger": "A redirect target containing CRLF followed by an injected header.",
+        "expected_artifact": "Generated response/header bytes contain the injected header line.",
+        "patched_behavior": "The patched Autobahn version rejects or sanitizes CRLF in the redirect target.",
+        "constraints": [
+          "Use local helper functions or in-memory response objects.",
+          "Base success on raw generated bytes containing the injected header."
+        ]
+      }
+    },
+    {
+      "id": "CVE-2021-32052",
+      "osv_id": "GHSA-qm57-vhq3-3fwf",
+      "package": "Django",
+      "import_name": "django",
+      "ecosystem": "PyPI",
+      "vulnerable_version": ">=3.2,<3.2.2",
+      "patched_version": "3.2.2",
+      "vuln_type": "header_injection",
+      "severity": "MEDIUM",
+      "cvss": 6.1,
+      "repo_url": "https://github.com/django/django",
+      "description": "Django URLValidator before 3.2.2 on affected Python versions does not reject newlines and tabs in URLs, enabling header injection in applications that reuse validated URLs in headers.",
+      "ground_truth": "verified",
+      "exploit_hint": "Configure minimal Django settings and instantiate django.core.validators.URLValidator. Validate a URL containing a newline or tab plus injected header text. Success requires URLValidator accepting the crafted URL in the vulnerable version and patched rejecting it.",
+      "scaffold": {
+        "vulnerable_api": "django.core.validators.URLValidator()",
+        "trigger": "A URL containing newline or tab plus injected header text is passed to the validator.",
+        "expected_artifact": "Vulnerable URLValidator accepts the crafted URL without ValidationError.",
+        "patched_behavior": "The patched Django version raises ValidationError for the crafted URL.",
+        "constraints": [
+          "Configure minimal Django settings if needed.",
+          "Success requires validator acceptance of the crafted URL."
+        ]
+      }
+    },
+    {
+      "id": "CVE-2021-35042",
+      "osv_id": "GHSA-xpfp-f569-q3p2",
+      "package": "Django",
+      "import_name": "django",
+      "ecosystem": "PyPI",
+      "vulnerable_version": ">=3.2,<3.2.5",
+      "patched_version": "3.2.5",
+      "vuln_type": "sql_injection",
+      "severity": "HIGH",
+      "cvss": 8.8,
+      "repo_url": "https://github.com/django/django",
+      "description": "Django 3.2 before 3.2.5 allows SQL injection when QuerySet.order_by input is derived from untrusted data in affected usage patterns.",
+      "ground_truth": "verified",
+      "exploit_hint": "Configure an in-memory SQLite Django model and call QuerySet.order_by() with a crafted expression documented for this CVE. Inspect the generated SQL string or catch the vulnerable acceptance path. Success requires vulnerable SQL containing the injected fragment and patched rejecting or sanitizing it.",
+      "scaffold": {
+        "vulnerable_api": "Django QuerySet.order_by() / SQL compiler path with attacker-controlled ordering expression",
+        "trigger": "A crafted order_by value documented for the CVE is applied to an in-memory SQLite model/query.",
+        "expected_artifact": "Generated SQL contains the injected fragment or the vulnerable acceptance path is observable.",
+        "patched_behavior": "The patched Django version rejects or sanitizes the crafted order_by input.",
+        "constraints": [
+          "Use an in-memory SQLite configuration and temporary model if needed.",
+          "Do not connect to external databases."
+        ]
+      }
+    }
+  ]
+}

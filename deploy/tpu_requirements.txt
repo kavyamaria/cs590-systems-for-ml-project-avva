@@ -1,0 +1,11 @@
+# Requirements for running vLLM inference server on Cloud TPU VMs
+# Install via: pip install -r deploy/tpu_requirements.txt
+#
+# Install in two steps to avoid pip backtracking on jax/libtpu co-resolution:
+#   pip install --find-links https://storage.googleapis.com/jax-releases/libtpu_releases.html "jax[tpu]==0.6.2"
+#   pip install -r deploy/tpu_requirements.txt
+
+--find-links https://storage.googleapis.com/jax-releases/libtpu_releases.html
+vllm-tpu==0.10.1.1
+transformers>=4.40.0,<5.0
+
